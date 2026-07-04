@@ -1,0 +1,108 @@
+# =====================================================================
+# Cấu hình mặc định cho pipeline 3DGS BTS Digital Twin
+# =====================================================================
+
+experiment:
+  name: "bts_digital_twin_baseline"
+  output_dir: "results"
+  seed: 42
+
+data:
+  scene_dir: "data/scene_001"           # thư mục chứa ảnh + camera params
+  images_subdir: "images"
+  colmap_dir: "colmap"                   # sparse reconstruction output
+  image_scale: 1                          # 1 = original, 2 = half, 4 = quarter
+  max_images: 300                         # giới hạn theo đề bài (100-300 ảnh)
+  white_background: false
+  eval_split: 0.1                         # 10% ảnh dùng cho validation
+
+# ---------- COLMAP SfM (chỉ chạy nếu thiếu camera pose) ----------
+colmap:
+  camera_model: "OPENCV"                  # OPENCV (radial+pinhole), SIMPLE_PINHOLE
+  single_camera: true                     # cùng 1 camera drone -> dùng chung intrinsics
+  matcher: "sequential"                   # sequential vì drone bay theo quỹ đạo
+  num_neighbors: 10
+  feature_type: "SIFT"
+  max_feature_count: 8192
+
+# ---------- 3D Gaussian Splatting ----------
+gaussian:
+  # Khởi tạo
+  init_type: "sfm"                        # "sfm" | "random" | "voxel"
+  init_opacity: 0.1
+  init_scale: 0.05
+  sh_degree: 3                            # spherical harmonics degree (0-3)
+  
+  # Số lượng Gaussians tối đa (cho BTS - cảnh vừa)
+  max_gaussians: 2_000_000
+  density_state_iter: 500                 # reset opacity tại iteration này
+  prune_opacity_threshold: 0.005
+  clone_grad_threshold: 0.0002
+  split_grad_threshold: 0.0002
+  scale_modifier: 1.0
+  
+  # Densification
+  densify_from_iter: 500
+  densify_until_iter: 15000
+  densification_interval: 100
+  
+  # Learning rates
+  lr_position: 0.00016
+  lr_position_final: 0.0000016
+  lr_feature: 0.0025
+  lr_opacity: 0.05
+  lr_scaling: 0.005
+  lr_rotation: 0.001
+
+# ---------- Training ----------
+training:
+  iterations: 30000
+  batch_size: 1                            # 1 view/iter (chuẩn 3DGS)
+  lambda_dssim: 0.2
+  lambda_lpips: 0.0                        # bật LPIPS nếu cần
+  ssim_window: 11
+  save_iterations: [7000, 15000, 30000]
+  checkpoint_interval: 1000
+  
+  # Adaptive density control
+  percent_dense: 0.01
+  
+  # Mixed precision
+  amp: false                                # 3DGS chưa hỗ trợ AMP tốt
+
+# ---------- Novel View Synthesis ----------
+rendering:
+  # Target viewpoints (20-50 theo đề bài)
+  num_target_views: 30
+  target_strategy: "interpolated"          # interpolated | grid | spiral
+  interpolation_method: "slerp"            # slerp | linear (cho quaternion)
+  
+  # Render quality
+  render_resolution_scale: 1.0
+  antialiasing: true
+  kernel_size: 0.1
+  
+  # Output
+  output_format: "png"
+  output_depth: true                       # render kèm depth map
+
+# ---------- Evaluation ----------
+eval:
+  metrics: ["psnr", "ssim", "lpips"]
+  lpips_net: "vgg"
+  compute_geometric: true                  # depth consistency, multi-view stereo
+  target_psnr: 28.0                        # dB, mục tiêu đề bài
+  target_ssim: 0.85
+  target_lpips: 0.15
+
+# ---------- Digital Twin Metadata ----------
+digital_twin:
+  bts_components:                           # các thành phần cần nhận diện
+    - "antenna"
+    - "rru"                                 # Remote Radio Unit
+    - "tower"
+    - "cables"
+    - "junction_box"
+    - "ground_plane"
+  semantic_aware: false                     # bật nếu có segmentation
+  export_format: "ply"                      # ply | splat | glb

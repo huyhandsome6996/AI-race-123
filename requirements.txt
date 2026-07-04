@@ -1,0 +1,30 @@
+# 3D Gaussian Splatting pipeline cho BTS Digital Twin
+# Core
+torch>=2.1.0
+torchvision>=0.16.0
+numpy>=1.24.0
+opencv-python>=4.8.0
+Pillow>=10.0.0
+matplotlib>=3.7.0
+tqdm>=4.65.0
+PyYAML>=6.0
+
+# COLMAP / SfM
+pycolmap>=0.6.0
+
+# Gaussian Splatting
+diff-gaussian-rasterization @ git+https://github.com/graphdeco-inria/diff-gaussian-rasterization.git
+simple-knn @ git+https://github.com/graphdeco-inria/simple-knn.git
+
+# Metrics
+scikit-image>=0.21.0
+lpips>=0.1.4
+
+# Visualization
+plotly>=5.18.0
+open3d>=0.17.0
+
+# Utilities
+scipy>=1.10.0
+einops>=0.7.0
+tensorboard>=2.14.0
