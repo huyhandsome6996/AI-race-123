@@ -233,7 +233,9 @@ def quaternion_to_rotation(qw, qx, qy, qz) -> np.ndarray:
 # =====================================================================
 
 def load_scene(scene_dir: str, image_scale: int = 1, 
-               white_background: bool = False) -> SceneData:
+               white_background: bool = False,
+               max_images: Optional[int] = None,
+               undistort: bool = False) -> SceneData:
     """
     Load toàn bộ scene BTS từ thư mục.
     
@@ -241,6 +243,8 @@ def load_scene(scene_dir: str, image_scale: int = 1,
         scene_dir: đường dẫn scene (chứa images/, cameras.txt, images.txt)
         image_scale: 1=original, 2=half, 4=quarter (giảm memory)
         white_background: True nếu muốn nền trắng (RGB=255)
+        max_images: nếu set và số ảnh > max, sample đều max ảnh (default None)
+        undistort: nếu True và distortion != 0, undistort ảnh khi load
     
     Returns:
         SceneData object chứa list[Camera] + sparse points
@@ -248,10 +252,16 @@ def load_scene(scene_dir: str, image_scale: int = 1,
     scene_dir = Path(scene_dir)
     images_dir = scene_dir / "images"
     
-    # Detect format: COLMAP txt hoặc JSON custom
+    # Detect format: COLMAP txt (root or colmap/ subdir) hoặc JSON custom
     cameras_txt = scene_dir / "cameras.txt"
     images_txt = scene_dir / "images.txt"
     points3d_txt = scene_dir / "points3D.txt"
+    
+    # Fallback: check colmap/ subdir
+    if not (cameras_txt.exists() and images_txt.exists()):
+        cameras_txt = scene_dir / "colmap" / "cameras.txt"
+        images_txt = scene_dir / "colmap" / "images.txt"
+        points3d_txt = scene_dir / "colmap" / "points3D.txt"
     
     if cameras_txt.exists() and images_txt.exists():
         cameras_dict = parse_colmap_cameras(str(cameras_txt))
@@ -259,7 +269,8 @@ def load_scene(scene_dir: str, image_scale: int = 1,
         sparse_points, sparse_colors = parse_colmap_points3d(str(points3d_txt))
     else:
         raise FileNotFoundError(
-            f"Không tìm thấy cameras.txt/images.txt trong {scene_dir}. "
+            f"Không tìm thấy cameras.txt/images.txt trong {scene_dir} "
+            f"(đã check cả colmap/ subdir). "
             f"Chạy COLMAP SfM trước (xem colmap_preprocess.py)."
         )
     
@@ -275,7 +286,10 @@ def load_scene(scene_dir: str, image_scale: int = 1,
             # Thử tìm theo ID
             img_path = images_dir / f"{img_id:04d}.jpg"
             if not img_path.exists():
-                continue
+                # Try .png
+                img_path = images_dir / f"{img_id:04d}.png"
+                if not img_path.exists():
+                    continue
         
         # Scale intrinsics theo image_scale
         scale = 1.0 / image_scale
@@ -298,6 +312,12 @@ def load_scene(scene_dir: str, image_scale: int = 1,
     if not cameras:
         raise RuntimeError("Không load được camera nào. Kiểm tra format dữ liệu.")
     
+    # max_images: nếu số ảnh > max_images, sample đều để giảm về max
+    if max_images is not None and len(cameras) > max_images:
+        print(f"  → max_images={max_images}: sampling {max_images}/{len(cameras)} (even spacing)")
+        idx = np.linspace(0, len(cameras) - 1, max_images).astype(int)
+        cameras = [cameras[i] for i in idx]
+    
     # Compute scene bounds từ sparse cloud hoặc camera positions
     if sparse_points is not None:
         scene_bounds = np.stack([sparse_points.min(axis=0),
@@ -316,7 +336,9 @@ def load_scene(scene_dir: str, image_scale: int = 1,
     )
 
 
-def load_image_rgb(path: str, white_background: bool = False) -> np.ndarray:
+def load_image_rgb(path: str, white_background: bool = False,
+                    undistort: bool = False,
+                    cam: Optional[Camera] = None) -> np.ndarray:
     """Load ảnh RGB, optional undistort + convert to float32 [0,1]."""
     img = cv2.imread(path, cv2.IMREAD_COLOR)
     if img is None:
@@ -324,6 +346,16 @@ def load_image_rgb(path: str, white_background: bool = False) -> np.ndarray:
         img = np.array(Image.open(path).convert('RGB'))
     else:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    
+    # Undistort if requested and Camera provided
+    if undistort and cam is not None and np.any(cam.distortion != 0):
+        K = np.array([
+            [cam.fx, 0, cam.cx],
+            [0, cam.fy, cam.cy],
+            [0, 0, 1],
+        ], dtype=np.float64)
+        dist = cam.distortion[:5].astype(np.float64)
+        img = cv2.undistort(img, K, dist)
     
     if white_background:
         # Convert alpha → white nếu có

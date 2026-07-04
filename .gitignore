@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+
+# Results (large files — keep demo/ for verification, ignore other experiments)
+results/*
+!results/demo/
+results/demo/train/*.pt
+results/demo/train/*.ply
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Data — keep demo_scene, ignore real drone data
+data/scene_*/
+data/real_*/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Docker
+*.tar

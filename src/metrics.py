@@ -14,6 +14,7 @@ Bonus cho BTS Digital Twin:
 from __future__ import annotations
 import os
 import sys
+import json
 import numpy as np
 import torch
 from typing import Optional, List, Dict
@@ -94,7 +95,7 @@ def _ssim_fallback(pred: np.ndarray, gt: np.ndarray,
 _LPIPS_NET = None
 
 def compute_lpips(pred: np.ndarray, gt: np.ndarray,
-                  net: str = "vgg") -> float:
+                  net: str = "vgg", device: str = "cuda") -> float:
     """
     LPIPS (Learned Perceptual Image Patch Similarity).
     
@@ -108,12 +109,13 @@ def compute_lpips(pred: np.ndarray, gt: np.ndarray,
         return 0.0  # fallback nếu không có lpips
     
     if _LPIPS_NET is None:
-        _LPIPS_NET = lpips.LPIPS(net=net).cuda()
+        _LPIPS_NET = lpips.LPIPS(net=net).to(device)
+        _LPIPS_NET.eval()
     
     # Convert (H,W,3) [0,1] → (1,3,H,W) [-1,1]
     def to_tensor(img):
         t = torch.tensor(img, dtype=torch.float32).permute(2, 0, 1).unsqueeze(0)
-        return (t * 2 - 1).cuda()
+        return (t * 2 - 1).to(device)
     
     with torch.no_grad():
         pred_t = to_tensor(pred)
@@ -190,24 +192,27 @@ def evaluate_model(
     from train import render
     
     if bg_color is None:
-        bg_color = torch.zeros(3, device="cuda")
+        bg_color = torch.zeros(3, device=model._device)
     
-    pipe_opts = {'scale_modifier': 1.0}
+    pipe_opts = {'scale_modifier': 1.0, 'debug': False}
     
     psnrs, ssims, lpipses = [], [], []
     per_view = []
     
     for eval_idx in eval_ids:
         cam = scene.cameras[eval_idx]
-        cam_torch = camera_to_torch(cam, torch.device("cuda"))
+        cam_torch = camera_to_torch(cam, model._device)
         
         # Render
         with torch.no_grad():
-            rendered, depth, _ = render(cam_torch, model, pipe_opts, bg_color)
+            rendered, radii, _, depth = render(
+                cam_torch, model, pipe_opts, bg_color,
+                scaling_modifier=1.0,
+            )
         
         # GT
         gt_image = torch.tensor(load_image_rgb(cam.image_path),
-                                 device="cuda").permute(2, 0, 1)
+                                 device=model._device).permute(2, 0, 1)
         
         # Convert to numpy [0,1] (H,W,3)
         pred_np = rendered.clamp(0, 1).permute(1, 2, 0).cpu().numpy()
@@ -221,7 +226,7 @@ def evaluate_model(
         # Metrics
         p = compute_psnr(pred_np, gt_np, data_range=1.0)
         s = compute_ssim(pred_np, gt_np, data_range=1.0)
-        l = compute_lpips(pred_np, gt_np) if compute_lpips_flag else 0.0
+        l = compute_lpips(pred_np, gt_np, device=str(model._device)) if compute_lpips_flag else 0.0
         
         psnrs.append(p)
         ssims.append(s)
@@ -311,6 +316,69 @@ def compute_sharpness(img: np.ndarray) -> float:
     import cv2
     gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
+
+
+def evaluate_equipment_consistency(
+    rendered_dir: str, gt_dir: str,
+    components: List[str] = None,
+    segmentation_model: str = "color",
+) -> Dict:
+    """
+    Evaluate equipment position consistency between rendered and GT images.
+    
+    For each target view, segment BTS components in both rendered and GT
+    (if available), compute IoU + center distance + bbox IoU.
+    
+    Returns:
+        dict with per-component mean IoU + center_distance + bbox_iou
+    """
+    try:
+        from segmentation import compute_equipment_consistency as _ec
+    except ImportError:
+        return {'error': 'segmentation module not available'}
+    
+    if components is None:
+        components = ['antenna', 'rru', 'tower']
+    
+    with open(os.path.join(rendered_dir, "target_poses.json")) as f:
+        metadata = json.load(f)
+    
+    per_component = {c: {'iou': [], 'center_distance': [], 'bbox_iou': []}
+                      for c in components}
+    
+    for m in metadata:
+        pred_path = m['image_path']
+        gt_path = os.path.join(gt_dir, m['image_name'])
+        if not os.path.exists(gt_path):
+            continue
+        from PIL import Image
+        pred = np.array(Image.open(pred_path).convert('RGB'))
+        gt = np.array(Image.open(gt_path).convert('RGB'))
+        # Resize to match
+        if pred.shape[:2] != gt.shape[:2]:
+            from skimage.transform import resize
+            pred = (resize(pred, gt.shape[:2], preserve_range=True,
+                            anti_aliasing=True).astype(np.uint8))
+        for comp in components:
+            r = _ec(pred, gt, component=comp, segmentation_model=segmentation_model)
+            per_component[comp]['iou'].append(r['iou'])
+            per_component[comp]['center_distance'].append(r['center_distance'])
+            per_component[comp]['bbox_iou'].append(r['bbox_iou'])
+    
+    # Aggregate
+    summary = {}
+    for comp, vals in per_component.items():
+        if vals['iou']:
+            summary[comp] = {
+                'mean_iou': float(np.mean(vals['iou'])),
+                'mean_center_distance': float(np.mean(
+                    [d for d in vals['center_distance'] if d != float('inf')] or [0]
+                )),
+                'mean_bbox_iou': float(np.mean(vals['bbox_iou'])),
+                'num_views': len(vals['iou']),
+            }
+    
+    return summary
 
 
 if __name__ == "__main__":

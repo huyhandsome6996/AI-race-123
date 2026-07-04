@@ -1,0 +1,35 @@
+{
+  "psnr_mean": 11.983644167582193,
+  "ssim_mean": 0.9136474927266439,
+  "lpips_mean": 0.0,
+  "psnr_std": 0.2823592648306328,
+  "ssim_std": 0.004170057126036979,
+  "lpips_std": 0.0,
+  "num_eval_views": 3,
+  "per_view": [
+    {
+      "image_name": "0001.jpg",
+      "uid": 2,
+      "psnr": 11.645261764526367,
+      "ssim": 0.9085374474525452,
+      "lpips": 0.0
+    },
+    {
+      "image_name": "0007.jpg",
+      "uid": 8,
+      "psnr": 12.336446762084961,
+      "ssim": 0.9187519550323486,
+      "lpips": 0.0
+    },
+    {
+      "image_name": "0012.jpg",
+      "uid": 13,
+      "psnr": 11.969223976135254,
+      "ssim": 0.9136530756950378,
+      "lpips": 0.0
+    }
+  ],
+  "meets_psnr_target": false,
+  "meets_ssim_target": true,
+  "meets_lpips_target": true
+}

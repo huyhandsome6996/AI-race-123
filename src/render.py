@@ -278,16 +278,20 @@ def render_target_views(
     """
     os.makedirs(output_dir, exist_ok=True)
     if bg_color is None:
-        bg_color = torch.zeros(3, device="cuda")
-    
-    pipe_opts = {'scale_modifier': 1.0}
+        bg_color = torch.zeros(3, device=model._device)
+
+    pipe_opts = {'scale_modifier': 1.0, 'debug': False}
     metadata = []
-    
+
     for i, view in enumerate(tqdm(target_views, desc="Rendering target views")):
-        view_torch = camera_to_torch(view, torch.device("cuda"))
-        
+        view_torch = camera_to_torch(view, model._device)
+
         with torch.no_grad():
-            rendered, depth, _ = render(view_torch, model, pipe_opts, bg_color)
+            # FIX: render now returns 4 values (image, radii, screenspace_points, depth)
+            rendered, radii, _, depth = render(
+                view_torch, model, pipe_opts, bg_color,
+                scaling_modifier=1.0,
+            )
         
         # Save RGB
         img_np = (rendered.clamp(0, 1).permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)

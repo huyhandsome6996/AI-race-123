@@ -1,26 +1,27 @@
 # =====================================================================
-# Cấu hình mặc định cho pipeline 3DGS BTS Digital Twin
+# Cấu hình mặc định cho pipeline 3DGS BTS Digital Twin (v2)
 # =====================================================================
 
 experiment:
-  name: "bts_digital_twin_baseline"
+  name: "bts_digital_twin_v2"
   output_dir: "results"
   seed: 42
 
 data:
-  scene_dir: "data/scene_001"           # thư mục chứa ảnh + camera params
+  scene_dir: "data/scene_001"
   images_subdir: "images"
-  colmap_dir: "colmap"                   # sparse reconstruction output
-  image_scale: 1                          # 1 = original, 2 = half, 4 = quarter
+  colmap_dir: "colmap"
+  image_scale: 1                          # 1=original, 2=half, 4=quarter
   max_images: 300                         # giới hạn theo đề bài (100-300 ảnh)
   white_background: false
   eval_split: 0.1                         # 10% ảnh dùng cho validation
+  undistort: false                        # undistort ảnh nếu distortion != 0
 
 # ---------- COLMAP SfM (chỉ chạy nếu thiếu camera pose) ----------
 colmap:
-  camera_model: "OPENCV"                  # OPENCV (radial+pinhole), SIMPLE_PINHOLE
-  single_camera: true                     # cùng 1 camera drone -> dùng chung intrinsics
-  matcher: "sequential"                   # sequential vì drone bay theo quỹ đạo
+  camera_model: "OPENCV"
+  single_camera: true
+  matcher: "sequential"
   num_neighbors: 10
   feature_type: "SIFT"
   max_feature_count: 8192
@@ -28,14 +29,19 @@ colmap:
 # ---------- 3D Gaussian Splatting ----------
 gaussian:
   # Khởi tạo
-  init_type: "sfm"                        # "sfm" | "random" | "voxel"
+  init_type: "sfm"                        # "sfm" | "random"
   init_opacity: 0.1
   init_scale: 0.05
   sh_degree: 3                            # spherical harmonics degree (0-3)
+  sh_progressive: true                    # bật progressive SH warmup
+  sh_degree_steps: [1000, 5000, 10000]    # tăng degree tại các iter này
   
-  # Số lượng Gaussians tối đa (cho BTS - cảnh vừa)
+  # Số lượng Gaussians tối đa
   max_gaussians: 2_000_000
-  density_state_iter: 500                 # reset opacity tại iteration này
+  max_screen_size: 20                     # prune Gaussians quá lớn
+  
+  # Density control
+  density_state_iter: 500                 # reset opacity tại iter này
   prune_opacity_threshold: 0.005
   clone_grad_threshold: 0.0002
   split_grad_threshold: 0.0002
@@ -53,13 +59,17 @@ gaussian:
   lr_opacity: 0.05
   lr_scaling: 0.005
   lr_rotation: 0.001
+  
+  # Visibility filter (loại bỏ Gaussians bị che)
+  use_visibility_filter: false
 
 # ---------- Training ----------
 training:
-  iterations: 30000
-  batch_size: 1                            # 1 view/iter (chuẩn 3DGS)
+  iterations: 30000                       # tăng lên 40000 nếu GPU cho phép
+  batch_size: 1
   lambda_dssim: 0.2
-  lambda_lpips: 0.0                        # bật LPIPS nếu cần
+  lambda_lpips: 0.05                      # bật LPIPS perceptual loss (v2)
+  lambda_semantic: 0.0                    # bật semantic loss (cần segmentation model)
   ssim_window: 11
   save_iterations: [7000, 15000, 30000]
   checkpoint_interval: 1000
@@ -68,41 +78,56 @@ training:
   percent_dense: 0.01
   
   # Mixed precision
-  amp: false                                # 3DGS chưa hỗ trợ AMP tốt
+  amp: false
+  
+  # Early stopping
+  early_stop_patience: 5                  # số lần liên tiếp PSNR không tăng
+  early_stop_min_delta: 0.1               # dB — improvement tối thiểu
+  early_stop_eval_interval: 1000          # eval mỗi N iter
+  early_stop_min_iter: 5000               # không early stop trước iter này
 
 # ---------- Novel View Synthesis ----------
 rendering:
   # Target viewpoints (20-50 theo đề bài)
   num_target_views: 30
   target_strategy: "interpolated"          # interpolated | grid | spiral
-  interpolation_method: "slerp"            # slerp | linear (cho quaternion)
+  interpolation_method: "slerp"
   
   # Render quality
   render_resolution_scale: 1.0
-  antialiasing: true
+  antialiasing: true                       # Mip-Splatting style
   kernel_size: 0.1
+  use_visibility_filter: false
   
   # Output
   output_format: "png"
-  output_depth: true                       # render kèm depth map
+  output_depth: true
 
 # ---------- Evaluation ----------
 eval:
   metrics: ["psnr", "ssim", "lpips"]
   lpips_net: "vgg"
   compute_geometric: true                  # depth consistency, multi-view stereo
-  target_psnr: 28.0                        # dB, mục tiêu đề bài
+  compute_equipment_consistency: false     # cần segmentation model
+  target_psnr: 28.0
   target_ssim: 0.85
   target_lpips: 0.15
 
 # ---------- Digital Twin Metadata ----------
 digital_twin:
-  bts_components:                           # các thành phần cần nhận diện
+  bts_components:
     - "antenna"
-    - "rru"                                 # Remote Radio Unit
+    - "rru"
     - "tower"
     - "cables"
     - "junction_box"
     - "ground_plane"
-  semantic_aware: false                     # bật nếu có segmentation
-  export_format: "ply"                      # ply | splat | glb
+  semantic_aware: false
+  export_format: "ply"                     # ply | splat | glb
+
+# ---------- Segmentation (optional) ----------
+segmentation:
+  model: "sam"                             # "sam" | "yolov8-seg" | "none"
+  model_path: ""                           # path to pretrained weights
+  confidence_threshold: 0.5
+  device: "cuda"                           # "cuda" | "cpu"

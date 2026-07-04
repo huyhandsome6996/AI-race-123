@@ -1,0 +1,101 @@
+# Config cho demo scene (CPU-friendly, iterations thấp)
+experiment:
+  name: "bts_demo"
+  output_dir: "results/demo"
+  seed: 42
+
+data:
+  scene_dir: "data/demo_scene"
+  images_subdir: "images"
+  colmap_dir: ""
+  image_scale: 4              # render 1/4 resolution for CPU demo (100x100)
+  max_images: 20
+  white_background: false
+  eval_split: 0.15
+  undistort: false
+
+colmap:
+  camera_model: "OPENCV"
+  single_camera: true
+  matcher: "sequential"
+  num_neighbors: 10
+  feature_type: "SIFT"
+  max_feature_count: 8192
+
+gaussian:
+  init_type: "sfm"
+  init_opacity: 0.1
+  init_scale: 0.05
+  sh_degree: 3
+  sh_progressive: true
+  sh_degree_steps: [50, 100, 150]   # short schedule for demo
+  max_gaussians: 500_000
+  max_screen_size: 20
+  density_state_iter: 100
+  prune_opacity_threshold: 0.005
+  clone_grad_threshold: 0.0002
+  split_grad_threshold: 0.0002
+  scale_modifier: 1.0
+  densify_from_iter: 50
+  densify_until_iter: 300
+  densification_interval: 50
+  lr_position: 0.00016
+  lr_position_final: 0.0000016
+  lr_feature: 0.0025
+  lr_opacity: 0.05
+  lr_scaling: 0.005
+  lr_rotation: 0.001
+  use_visibility_filter: false
+
+training:
+  iterations: 10              # demo CPU - smoke test only
+  batch_size: 1
+  lambda_dssim: 0.2
+  lambda_lpips: 0.0            # disable LPIPS cho demo (chưa install)
+  lambda_semantic: 0.0
+  ssim_window: 11
+  save_iterations: [10]
+  checkpoint_interval: 100
+  percent_dense: 0.01
+  amp: false
+  early_stop_patience: 3
+  early_stop_min_delta: 0.1
+  early_stop_eval_interval: 50
+  early_stop_min_iter: 30
+
+rendering:
+  num_target_views: 20         # minimum của đề bài 20-50
+  target_strategy: "spiral"
+  interpolation_method: "slerp"
+  render_resolution_scale: 1.0
+  antialiasing: true
+  kernel_size: 0.1
+  use_visibility_filter: false
+  output_format: "png"
+  output_depth: true
+
+eval:
+  metrics: ["psnr", "ssim", "lpips"]
+  lpips_net: "vgg"
+  compute_geometric: false
+  compute_equipment_consistency: false
+  target_psnr: 28.0
+  target_ssim: 0.85
+  target_lpips: 0.15
+
+digital_twin:
+  bts_components:
+    - "antenna"
+    - "rru"
+    - "tower"
+    - "cables"
+    - "junction_box"
+    - "ground_plane"
+  semantic_aware: false
+  export_format: "ply"
+
+segmentation:
+  model: "none"
+  model_path: ""
+  confidence_threshold: 0.5
+  device: "cpu"

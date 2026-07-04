@@ -1,4 +1,6 @@
-# 3D Gaussian Splatting pipeline cho BTS Digital Twin
+# 3D Gaussian Splatting pipeline cho BTS Digital Twin (v2)
+# Tested with Python 3.10+, CUDA 11.8
+
 # Core
 torch>=2.1.0
 torchvision>=0.16.0
@@ -8,11 +10,15 @@ Pillow>=10.0.0
 matplotlib>=3.7.0
 tqdm>=4.65.0
 PyYAML>=6.0
+plyfile>=1.0
 
-# COLMAP / SfM
-pycolmap>=0.6.0
+# COLMAP / SfM (optional — only needed if camera poses not provided)
+# pycolmap>=0.6.0
 
-# Gaussian Splatting
+# Gaussian Splatting (CUDA required for production)
+# Install from source:
+#   pip install git+https://github.com/graphdeco-inria/diff-gaussian-rasterization.git
+#   pip install git+https://github.com/graphdeco-inria/simple-knn.git
 diff-gaussian-rasterization @ git+https://github.com/graphdeco-inria/diff-gaussian-rasterization.git
 simple-knn @ git+https://github.com/graphdeco-inria/simple-knn.git
 
@@ -20,11 +26,18 @@ simple-knn @ git+https://github.com/graphdeco-inria/simple-knn.git
 scikit-image>=0.21.0
 lpips>=0.1.4
 
-# Visualization
+# Visualization (optional)
 plotly>=5.18.0
-open3d>=0.17.0
+# open3d>=0.17.0  # heavy, install if needed
 
 # Utilities
 scipy>=1.10.0
 einops>=0.7.0
 tensorboard>=2.14.0
+
+# Testing
+pytest>=7.4.0
+
+# Optional: Segmentation backends (for semantic-aware BTS)
+# ultralytics>=8.0.0  # YOLOv8-seg
+# segment-anything @ git+https://github.com/facebookresearch/segment-anything.git

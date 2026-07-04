@@ -70,8 +70,12 @@ def run_pipeline(
     
     # ========== Step 1: SfM ==========
     if not skip_sfm:
-        colmap_txt = os.path.join(scene_dir, "colmap", "cameras.txt")
-        if not os.path.exists(colmap_txt):
+        # Check both root-level and colmap/ subdir for cameras.txt
+        colmap_txt_root = os.path.join(scene_dir, "cameras.txt")
+        colmap_txt_subdir = os.path.join(scene_dir, "colmap", "cameras.txt")
+        if os.path.exists(colmap_txt_root) or os.path.exists(colmap_txt_subdir):
+            print("\n========== Step 1: SfM (skipped, COLMAP data exists) ==========")
+        else:
             print("\n========== Step 1: COLMAP SfM ==========")
             t0 = time.time()
             run_colmap_sfm(
@@ -88,8 +92,6 @@ def run_pipeline(
                 'step': 'sfm', 'time_sec': time.time() - t0, 'stats': stats
             })
             print(f"  SfM stats: {stats}")
-        else:
-            print("\n========== Step 1: SfM (skipped, COLMAP data exists) ==========")
     else:
         print("\n========== Step 1: SfM (skipped by flag) ==========")
     
@@ -126,8 +128,8 @@ def run_pipeline(
         else:
             targets = generate_grid_views(scene, num_target_views)
         
-        bg_color = torch.ones(3, device="cuda") if config['data']['white_background'] \
-                   else torch.zeros(3, device="cuda")
+        bg_color = torch.ones(3, device=model._device) if config['data']['white_background'] \
+                   else torch.zeros(3, device=model._device)
         
         render_target_views(
             model, targets, render_dir, bg_color,

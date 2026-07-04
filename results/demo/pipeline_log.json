@@ -1,0 +1,175 @@
+{
+  "steps": [
+    {
+      "step": "train",
+      "time_sec": 7.781005620956421,
+      "eval": {
+        "psnr_mean": 11.983644167582193,
+        "ssim_mean": 0.9136474927266439,
+        "lpips_mean": 0.0,
+        "psnr_std": 0.2823592648306328,
+        "ssim_std": 0.004170057126036979,
+        "lpips_std": 0.0,
+        "num_eval_views": 3,
+        "per_view": [
+          {
+            "image_name": "0001.jpg",
+            "uid": 2,
+            "psnr": 11.645261764526367,
+            "ssim": 0.9085374474525452,
+            "lpips": 0.0
+          },
+          {
+            "image_name": "0007.jpg",
+            "uid": 8,
+            "psnr": 12.336446762084961,
+            "ssim": 0.9187519550323486,
+            "lpips": 0.0
+          },
+          {
+            "image_name": "0012.jpg",
+            "uid": 13,
+            "psnr": 11.969223976135254,
+            "ssim": 0.9136530756950378,
+            "lpips": 0.0
+          }
+        ],
+        "meets_psnr_target": false,
+        "meets_ssim_target": true,
+        "meets_lpips_target": true
+      }
+    },
+    {
+      "step": "render",
+      "time_sec": 1.9609699249267578,
+      "num_views": 19,
+      "strategy": "interpolated"
+    },
+    {
+      "step": "eval",
+      "time_sec": 0.007097482681274414,
+      "target_eval": {
+        "num_views": 19,
+        "per_view": [
+          {
+            "image_name": "target_0000.png",
+            "mean_brightness": 121.0909,
+            "std_brightness": 0.9109174075256952,
+            "sharpness": 0.14879995999999998
+          },
+          {
+            "image_name": "target_0001.png",
+            "mean_brightness": 132.22773333333333,
+            "std_brightness": 0.7104488221461761,
+            "sharpness": 0.05529950999999999
+          },
+          {
+            "image_name": "target_0002.png",
+            "mean_brightness": 138.4005,
+            "std_brightness": 0.5584201673769791,
+            "sharpness": 0.06662775000000001
+          },
+          {
+            "image_name": "target_0003.png",
+            "mean_brightness": 137.3479,
+            "std_brightness": 0.6028810745080658,
+            "sharpness": 0.052799
+          },
+          {
+            "image_name": "target_0004.png",
+            "mean_brightness": 129.26596666666666,
+            "std_brightness": 0.6909619373662264,
+            "sharpness": 0.042899990000000006
+          },
+          {
+            "image_name": "target_0005.png",
+            "mean_brightness": 125.44106666666667,
+            "std_brightness": 0.8855470224041685,
+            "sharpness": 0.0654
+          },
+          {
+            "image_name": "target_0006.png",
+            "mean_brightness": 128.7735,
+            "std_brightness": 0.9827840132331553,
+            "sharpness": 0.07549879000000001
+          },
+          {
+            "image_name": "target_0007.png",
+            "mean_brightness": 140.969,
+            "std_brightness": 0.8452054976946928,
+            "sharpness": 0.06579515999999999
+          },
+          {
+            "image_name": "target_0008.png",
+            "mean_brightness": 137.54626666666667,
+            "std_brightness": 0.9797241425807347,
+            "sharpness": 0.0714
+          },
+          {
+            "image_name": "target_0009.png",
+            "mean_brightness": 123.3739,
+            "std_brightness": 2.7866046466383896,
+            "sharpness": 0.19329991000000007
+          },
+          {
+            "image_name": "target_0010.png",
+            "mean_brightness": 110.27156666666667,
+            "std_brightness": 1.5016052118390582,
+            "sharpness": 0.19379996
+          },
+          {
+            "image_name": "target_0011.png",
+            "mean_brightness": 126.45613333333333,
+            "std_brightness": 0.8124504388303053,
+            "sharpness": 0.09389974999999999
+          },
+          {
+            "image_name": "target_0012.png",
+            "mean_brightness": 134.97156666666666,
+            "std_brightness": 0.7082077465138477,
+            "sharpness": 0.043
+          },
+          {
+            "image_name": "target_0013.png",
+            "mean_brightness": 138.46593333333334,
+            "std_brightness": 0.5271680271876216,
+            "sharpness": 0.023199840000000003
+          },
+          {
+            "image_name": "target_0014.png",
+            "mean_brightness": 134.34033333333332,
+            "std_brightness": 0.6189560206957806,
+            "sharpness": 0.0508
+          },
+          {
+            "image_name": "target_0015.png",
+            "mean_brightness": 126.92966666666666,
+            "std_brightness": 0.7710079261734099,
+            "sharpness": 0.0424
+          },
+          {
+            "image_name": "target_0016.png",
+            "mean_brightness": 126.77033333333334,
+            "std_brightness": 0.9133746341026895,
+            "sharpness": 0.07129999000000001
+          },
+          {
+            "image_name": "target_0017.png",
+            "mean_brightness": 134.79453333333333,
+            "std_brightness": 0.959331424598518,
+            "sharpness": 0.0684
+          },
+          {
+            "image_name": "target_0018.png",
+            "mean_brightness": 143.1759,
+            "std_brightness": 0.8161040722032126,
+            "sharpness": 0.06739984
+          }
+        ]
+      }
+    }
+  ],
+  "total_time_sec": 9.74930214881897,
+  "scene_dir": "data/demo_scene",
+  "output_dir": "results/demo"
+}
